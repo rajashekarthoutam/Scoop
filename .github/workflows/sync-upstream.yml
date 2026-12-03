@@ -15,9 +15,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Fork
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: true
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Configure Git
@@ -26,14 +27,21 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
       - name: Fetch Upstream & Merge
+        id: merge
         run: |
-          git remote add upstream https://github.com/ScoopInstaller/Scoop.git || true
+          git remote add upstream https://github.com/ScoopInstaller/Scoop.git 2>/dev/null || git remote set-url upstream https://github.com/ScoopInstaller/Scoop.git
           git fetch upstream master
-          # Attempt clean merge from upstream master
-          git merge upstream/master --allow-unrelated-histories --no-edit -m "ci: sync upstream Scoop engine" || {
+          if git merge-base --is-ancestor upstream/master HEAD; then
+            echo "Already up to date with upstream/master."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # 3-way merge using common upstream ancestor
+          git merge upstream/master --no-edit -m "ci: sync upstream Scoop engine" || {
             echo "::error::Merge conflict detected while syncing from upstream. Manual resolution required."
             exit 1
           }
+          echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: Verify All Custom Feature Patches (Triple Guard)
         run: |
@@ -80,5 +88,6 @@ jobs:
           echo "=========================================================="
 
       - name: Push Synchronized Changes
+        if: steps.merge.outputs.changed == 'true'
         run: |
           git push origin master

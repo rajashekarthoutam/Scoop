@@ -591,7 +591,10 @@ function Get-GitHubToken {
     $token = $env:SCOOP_GH_TOKEN, (get_config GH_TOKEN), $env:GH_TOKEN, $env:GITHUB_TOKEN | Where-Object -Property Length -Value 0 -GT | Select-Object -First 1
     if (-not $token) {
         try {
-            $token = & (Get-Command -Name gh -CommandType Application -ErrorAction SilentlyContinue) auth token 2>$null
+            $ghCmd = Get-Command -Name gh -CommandType Application -ErrorAction SilentlyContinue
+            if ($ghCmd) {
+                $token = & $ghCmd auth token 2>$null
+            }
         } catch {}
     }
     return $token
